@@ -1,10 +1,14 @@
-/* Minimal styling for the local hotseat board. The board is a CSS grid of
-   square cells; stones are drawn as circles via pseudo-elements. */
+/* Styling for the Gomoku board. In Gomoku, stones are placed ON the
+   intersections of the grid lines (not inside the squares). So the board is
+   drawn as a set of crossing lines, and each clickable "point" sits on an
+   intersection. The lines themselves are drawn by each point's ::before
+   (horizontal) and ::after (vertical) pseudo-elements, reaching to the next
+   point; edge points hide the segment that would hang off the board. */
 
 :root {
-  --cell: 36px;            /* size of one board cell */
-  --line: #b0894f;         /* board line / wood tone */
-  --bg: #e8c27a;           /* board background */
+  --cell: 36px;        /* spacing between adjacent intersections */
+  --line: #6b4f2a;     /* grid line color */
+  --bg: #e8c27a;       /* board wood color */
 }
 
 * { box-sizing: border-box; }
@@ -27,44 +31,77 @@ h1 { margin: 0; }
   font-weight: 600;
 }
 
-/* The board: a square grid. --n is set from JS to the board size so this
-   adapts automatically if BoardSize changes on the server. */
+/* The board frame. Padding leaves room so stones on the outer intersections
+   are not clipped. inline-block so it shrinks to the grid size. */
 .board {
-  display: grid;
-  grid-template-columns: repeat(var(--n), var(--cell));
-  grid-template-rows: repeat(var(--n), var(--cell));
+  position: relative;
+  display: inline-block;
   background: var(--bg);
+  padding: calc(var(--cell) * 0.75);
   border: 2px solid var(--line);
 }
 
-/* Each cell is a clickable square with grid lines drawn as borders. */
-.cell {
+/* The grid is sized to span the intersections: (N-1) gaps wide and tall. Its
+   size is set from JS. Points are absolutely positioned inside it. */
+.grid { position: relative; }
+
+/* A clickable intersection. It is centered on its coordinate via translate. */
+.point {
+  position: absolute;
   width: var(--cell);
   height: var(--cell);
-  border: 1px solid var(--line);
+  transform: translate(-50%, -50%);
+  background: transparent;
+  border: 0;
   padding: 0;
   margin: 0;
-  background: transparent;
   cursor: pointer;
-  position: relative;
 }
+.point:disabled { cursor: default; }
 
-.cell:disabled { cursor: default; }
-
-/* A placed stone: a filled circle centered in the cell. */
-.cell.black::after,
-.cell.white::after {
+/* Grid lines drawn from each point toward the next one (right and down). */
+.point::before {  /* horizontal segment */
   content: "";
   position: absolute;
-  inset: 3px;
-  border-radius: 50%;
+  top: 50%;
+  left: 50%;
+  width: var(--cell);
+  height: 1px;
+  background: var(--line);
+  transform: translateY(-50%);
 }
-.cell.black::after { background: #1a1a1a; }
-.cell.white::after { background: #fafafa; border: 1px solid #999; }
+.point::after {   /* vertical segment */
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 1px;
+  height: var(--cell);
+  background: var(--line);
+  transform: translateX(-50%);
+}
+/* The rightmost column has no segment to its right; the bottom row none below. */
+.point.edge-right::before { display: none; }
+.point.edge-bottom::after { display: none; }
 
-/* Highlight empty cells on hover only while the game is playable. */
-.board.playable .cell:not(.black):not(.white):hover {
-  background: rgba(255, 255, 255, 0.35);
+/* A placed stone: a circle centered on the intersection, above the lines. */
+.stone {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(var(--cell) * 0.8);
+  height: calc(var(--cell) * 0.8);
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  z-index: 1;
+}
+.stone.black { background: #1a1a1a; }
+.stone.white { background: #fafafa; border: 1px solid #999; }
+
+/* Faint preview dot when hovering an empty intersection in a live game. */
+.board.playable .point:not(.occupied):hover {
+  background: radial-gradient(circle at center,
+    rgba(0, 0, 0, 0.18) 0 38%, transparent 40%);
 }
 
 .controls button {
