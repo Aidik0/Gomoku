@@ -1,0 +1,74 @@
+/* Minimal styling for the local hotseat board. The board is a CSS grid of
+   square cells; stones are drawn as circles via pseudo-elements. */
+
+:root {
+  --cell: 36px;            /* size of one board cell */
+  --line: #b0894f;         /* board line / wood tone */
+  --bg: #e8c27a;           /* board background */
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: system-ui, sans-serif;
+  margin: 2rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+  color: #222;
+}
+
+h1 { margin: 0; }
+
+.status {
+  font-size: 1.1rem;
+  min-height: 1.4em;
+  font-weight: 600;
+}
+
+/* The board: a square grid. --n is set from JS to the board size so this
+   adapts automatically if BoardSize changes on the server. */
+.board {
+  display: grid;
+  grid-template-columns: repeat(var(--n), var(--cell));
+  grid-template-rows: repeat(var(--n), var(--cell));
+  background: var(--bg);
+  border: 2px solid var(--line);
+}
+
+/* Each cell is a clickable square with grid lines drawn as borders. */
+.cell {
+  width: var(--cell);
+  height: var(--cell);
+  border: 1px solid var(--line);
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+}
+
+.cell:disabled { cursor: default; }
+
+/* A placed stone: a filled circle centered in the cell. */
+.cell.black::after,
+.cell.white::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+}
+.cell.black::after { background: #1a1a1a; }
+.cell.white::after { background: #fafafa; border: 1px solid #999; }
+
+/* Highlight empty cells on hover only while the game is playable. */
+.board.playable .cell:not(.black):not(.white):hover {
+  background: rgba(255, 255, 255, 0.35);
+}
+
+.controls button {
+  font-size: 1rem;
+  padding: 0.5rem 1rem;
+  cursor: pointer;
+}
