@@ -20,19 +20,28 @@ codeEl.textContent = code;
 let ws = null;
 let mySeat = "none";   // "black" | "white" | "none", set from server state
 let myTurn = false;    // whether it is currently this player's move
+let closed = false;    // true once the game ends via logout — stop reconnecting
+let retryDelay = 500;  // reconnect backoff in ms, grows up to a cap
 
 // connect opens the WebSocket. The ws:// vs wss:// scheme mirrors the page's
-// http/https so this keeps working once TLS is added in deployment.
+// http/https so this keeps working once TLS is added in deployment. On an
+// unexpected close it retries with backoff so a tab-sleep, network blip, or
+// server restart recovers automatically (reconnection is by the player's
+// cookie token, so the server restores the same seat).
 function connect() {
   const scheme = window.location.protocol === "https:" ? "wss" : "ws";
   ws = new WebSocket(`${scheme}://${window.location.host}/ws?code=${encodeURIComponent(code)}`);
 
+  ws.onopen = () => { retryDelay = 500; }; // reset backoff on a good connection
   ws.onmessage = (ev) => render(JSON.parse(ev.data));
   ws.onclose = () => {
-    statusEl.textContent = "Disconnected. Reload to reconnect.";
+    if (closed) return; // game ended intentionally; do not reconnect
+    statusEl.textContent = `Reconnecting…`;
     boardEl.classList.remove("playable");
+    setTimeout(connect, retryDelay);
+    retryDelay = Math.min(retryDelay * 2, 5000); // cap at 5s
   };
-  ws.onerror = () => { statusEl.textContent = "Connection error."; };
+  ws.onerror = () => { /* onclose will fire next and handle retry */ };
 }
 
 // send transmits an action to the server if the socket is open.
@@ -43,6 +52,17 @@ function send(obj) {
 // render draws the board and status from a server state message.
 // state = { board, turn, status, yourSeat, players }
 function render(state) {
+  // A closed message means a player logged out and the game ended. Stop, show a
+  // notice, and send the player back to the lobby — do not reconnect.
+  if (state.closed) {
+    closed = true;
+    boardEl.classList.remove("playable");
+    statusEl.textContent = "Game closed. Returning to lobby…";
+    if (ws) ws.close();
+    setTimeout(() => { window.location.href = "/"; }, 1500);
+    return;
+  }
+
   const n = state.board.length;
   mySeat = state.yourSeat;
   seatEl.textContent = mySeat;
@@ -97,6 +117,15 @@ function render(state) {
 }
 
 resetBtn.addEventListener("click", () => send({ action: "reset" }));
+
+// Leave = logout from this game. Ends the game for both players (no forfeit is
+// recorded). The server replies with a closed message that navigates us home.
+const leaveBtn = document.getElementById("leave");
+leaveBtn.addEventListener("click", () => {
+  if (confirm("Leave this game? It will end for both players.")) {
+    send({ action: "leave" });
+  }
+});
 
 if (!code) {
   statusEl.textContent = "No room code. Go back to the lobby.";

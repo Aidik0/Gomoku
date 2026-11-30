@@ -8,6 +8,7 @@ package room
 import (
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/Aidik0/gomoku/internal/game"
 )
@@ -48,18 +49,32 @@ var (
 type Room struct {
 	Code string
 
-	mu    sync.Mutex
-	game  *game.Game
-	seats map[Seat]string  // seat -> player token occupying it
-	conns map[Conn]struct{} // live connections currently watching this room
+	mu       sync.Mutex
+	game     *game.Game
+	seats    map[Seat]string  // seat -> player token occupying it
+	conns    map[Conn]struct{} // live connections currently watching this room
+	lastSeen time.Time         // last time a connection was present or active
+}
+
+// touch records activity. Caller must hold r.mu.
+func (r *Room) touch() { r.lastSeen = time.Now() }
+
+// idleSince reports whether the room has had no connections and no activity
+// since the cutoff. Used by the expiry janitor. A room with a live connection
+// is never idle.
+func (r *Room) idleSince(cutoff time.Time) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.conns) == 0 && r.lastSeen.Before(cutoff)
 }
 
 // newRoom creates an empty room with the given code and a fresh game.
 func newRoom(code string) *Room {
 	return &Room{
-		Code:  code,
-		game:  game.New(),
-		seats: make(map[Seat]string),
+		Code:     code,
+		game:     game.New(),
+		seats:    make(map[Seat]string),
+		lastSeen: time.Now(),
 	}
 }
 
@@ -127,5 +142,9 @@ func (r *Room) Play(token string, x, y int) error {
 	if r.game.Turn() != want {
 		return ErrNotYourTurn
 	}
-	return r.game.Play(x, y)
+	if err := r.game.Play(x, y); err != nil {
+		return err
+	}
+	r.touch()
+	return nil
 }

@@ -33,6 +33,10 @@ type GameState struct {
 	Status   string                                 `json:"status"`
 	YourSeat string                                 `json:"yourSeat"`
 	Players  int                                    `json:"players"`
+	// Closed is true only in the final message sent when a player logs out and
+	// the game ends. It tells the client to stop and return to the lobby rather
+	// than auto-reconnect.
+	Closed bool `json:"closed"`
 }
 
 // StateFor builds the game state as seen by the player holding the given token.

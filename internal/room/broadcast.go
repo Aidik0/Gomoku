@@ -32,6 +32,7 @@ func (r *Room) AddConn(c Conn) {
 		r.conns = make(map[Conn]struct{})
 	}
 	r.conns[c] = struct{}{}
+	r.touch()
 	r.mu.Unlock()
 }
 
@@ -42,6 +43,7 @@ func (r *Room) RemoveConn(c Conn) (remaining int) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.conns, c)
+	r.touch() // mark the moment the room went (possibly) idle
 	return len(r.conns)
 }
 
@@ -59,5 +61,23 @@ func (r *Room) Broadcast() {
 
 	for _, c := range conns {
 		c.Send(r.StateFor(c.Token()))
+	}
+}
+
+// BroadcastClosed sends every connection a final state marked Closed, so each
+// client knows the game has ended (a player logged out) and should return to
+// the lobby rather than reconnect.
+func (r *Room) BroadcastClosed() {
+	r.mu.Lock()
+	conns := make([]Conn, 0, len(r.conns))
+	for c := range r.conns {
+		conns = append(conns, c)
+	}
+	r.mu.Unlock()
+
+	for _, c := range conns {
+		gs := r.StateFor(c.Token())
+		gs.Closed = true
+		c.Send(gs)
 	}
 }

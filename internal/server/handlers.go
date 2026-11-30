@@ -81,6 +81,8 @@ func (s *Server) handleWS(w http.ResponseWriter, r *http.Request) {
 	// then we broadcast so the opponent sees the new player count.
 	go conn.writePump()
 	rm.AddConn(conn)
+	// Persist: joining may have claimed a seat, which is part of durable state.
+	s.registry.Persist(rm)
 	rm.Broadcast()
 
 	// This goroutine becomes the read pump: it blocks reading moves until the
@@ -102,10 +104,12 @@ type clientMessage struct {
 func (s *Server) readPump(rm *room.Room, conn *wsConn) {
 	defer func() {
 		conn.close()
-		if remaining := rm.RemoveConn(conn); remaining == 0 {
-			s.log.Info("room empty, removing", "code", rm.Code)
-			s.registry.Remove(rm.Code)
-		}
+		// A disconnect keeps the seat, room, and game: the player can reconnect
+		// with the same token. The room is removed only on explicit logout
+		// (handled in the "leave" case) or by the expiry janitor. Broadcast so
+		// the opponent sees the player count / presence update.
+		rm.RemoveConn(conn)
+		rm.Broadcast()
 		s.log.Info("player disconnected", "code", rm.Code, "token", conn.token)
 	}()
 
@@ -127,10 +131,20 @@ func (s *Server) readPump(rm *room.Room, conn *wsConn) {
 				conn.Send(rm.StateFor(conn.token))
 				continue
 			}
+			s.registry.Persist(rm)
 			rm.Broadcast()
 		case "reset":
 			rm.Reset()
+			s.registry.Persist(rm)
 			rm.Broadcast()
+		case "leave":
+			// Logout: end this game. Tell everyone the room is closed, then
+			// remove it from the registry and storage. The player's token is
+			// untouched — they can start or join other games.
+			s.log.Info("player left, closing room", "code", rm.Code, "token", conn.token)
+			rm.BroadcastClosed()
+			s.registry.Remove(rm.Code)
+			return
 		default:
 			// Unknown action: ignore.
 		}

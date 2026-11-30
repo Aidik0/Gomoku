@@ -21,11 +21,18 @@ type Server struct {
 	upgrader websocket.Upgrader
 }
 
-// New creates a Server with an empty room registry.
+// New creates a Server with an in-memory room registry (no persistence).
 func New(log *slog.Logger) *Server {
+	return NewWithRegistry(log, room.NewRegistry())
+}
+
+// NewWithRegistry creates a Server using the given registry, which may be
+// store-backed for persistence. main uses this to inject a SQLite-backed
+// registry; tests use the in-memory one.
+func NewWithRegistry(log *slog.Logger, reg *room.Registry) *Server {
 	return &Server{
 		log:      log,
-		registry: room.NewRegistry(),
+		registry: reg,
 		upgrader: websocket.Upgrader{
 			// Same-origin only in this setup (the page and the WebSocket are
 			// served from the same host), so the default origin check is fine.
