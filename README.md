@@ -60,3 +60,21 @@ docker compose down            # stop (data volume is kept)
 
 The SQLite file lives in the `gomoku-data` named volume, so games persist
 across container restarts and rebuilds.
+
+## Deploy with HTTPS (recommended for real online play)
+
+Browsers block `ws://` from non-local pages, so remote multiplayer needs
+`wss://` (WebSocket over TLS). The `docker-compose.caddy.yml` overlay runs the
+server behind a [Caddy](https://caddyserver.com) reverse proxy that obtains and
+renews a Let's Encrypt certificate automatically.
+
+1. Point a domain's DNS **A record** at the server's public IP.
+2. Edit `deploy/Caddyfile`: set your domain and email.
+3. Open ports **80 and 443** in the firewall, then:
+
+   ```bash
+   docker compose -f docker-compose.caddy.yml up -d --build
+   ```
+
+Caddy serves `https://yourdomain` and proxies to the Go server on the internal
+Docker network; the Go container is not exposed to the internet directly.

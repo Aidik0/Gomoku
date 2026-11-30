@@ -1,0 +1,33 @@
+# Caddy configuration for serving Gomoku over HTTPS.
+#
+# Caddy is a reverse proxy placed in front of the Go server. It terminates TLS
+# (getting and renewing a real certificate from Let's Encrypt automatically) and
+# forwards requests to the Go server over Docker's internal network. WebSocket
+# upgrades (/ws) pass through transparently — reverse_proxy handles the Upgrade
+# header for you, so wss:// just works.
+#
+# Replace the placeholders below:
+#   - gomoku.example.com  -> your real domain (its DNS A record must point at
+#                            this server's public IP before you start Caddy, or
+#                            the certificate request will fail)
+#   - you@example.com     -> your email, used by Let's Encrypt for expiry notices
+#
+# For a quick test WITHOUT a domain, you can replace the whole site address with
+# a single colon-port like  :80  and remove the email line — but browsers will
+# not get a trusted certificate that way, so use a real domain for real play.
+
+{
+	# Account email for the ACME (Let's Encrypt) certificate.
+	email you@example.com
+}
+
+gomoku.example.com {
+	# Forward everything to the Go server. "gomoku" is the service name in the
+	# compose file, which Docker resolves to the container's internal IP;
+	# :8080 is the port the server listens on inside its container. This address
+	# is NOT exposed to the public internet — only Caddy can reach it.
+	reverse_proxy gomoku:8080
+
+	# Caddy enables HTTPS, HTTP->HTTPS redirect, and gzip by default, so there
+	# is nothing else to configure for a working TLS site.
+}

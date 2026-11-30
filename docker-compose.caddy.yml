@@ -1,0 +1,44 @@
+# HTTPS deployment overlay: runs the Gomoku server behind a Caddy reverse proxy
+# that provides automatic TLS (wss:// for WebSockets). Use this INSTEAD of the
+# plain docker-compose.yml when you have a domain pointed at the server:
+#
+#   docker compose -f docker-compose.caddy.yml up -d --build
+#
+# Edit deploy/Caddyfile first to set your domain and email.
+
+services:
+  gomoku:
+    build: .
+    image: gomoku:latest
+    restart: unless-stopped
+    # NOTE: no `ports:` here. The Go server is not exposed to the host/internet
+    # directly — only Caddy reaches it over the internal Docker network. This
+    # shrinks the attack surface to just Caddy on 80/443.
+    environment:
+      PORT: "8080"
+      DB_PATH: "/data/gomoku.db"
+    volumes:
+      - gomoku-data:/data
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      # 80 is needed for the HTTP->HTTPS redirect and for the ACME certificate
+      # challenge; 443 serves the HTTPS site.
+      - "80:80"
+      - "443:443"
+    volumes:
+      # The Caddyfile (read-only), plus volumes for the issued certificates and
+      # Caddy's internal state so they survive restarts (and you don't re-hit
+      # Let's Encrypt rate limits).
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - gomoku
+
+volumes:
+  gomoku-data:
+  caddy-data:
+  caddy-config:
