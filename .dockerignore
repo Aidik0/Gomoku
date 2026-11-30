@@ -1,0 +1,16 @@
+# Keep the build context small and the image clean: these never belong in the
+# image or would bust Docker's layer cache needlessly.
+.git
+.gitignore
+Dockerfile
+.dockerignore
+docker-compose.yml
+README.md
+
+# Local data and build output — must not leak into the image.
+data/
+*.db
+*.db-wal
+*.db-shm
+/server
+*.exe

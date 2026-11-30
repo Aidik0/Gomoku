@@ -1,0 +1,32 @@
+# docker-compose declares how to build and run the server in one versioned file,
+# so you don't have to remember long `docker run` flags. Bring it up with:
+#   docker compose up -d --build
+# and stop it with:
+#   docker compose down
+
+services:
+  gomoku:
+    # Build the image from the Dockerfile in this directory.
+    build: .
+    image: gomoku:latest
+    # Restart the container if it crashes or the host reboots — but not if you
+    # deliberately stop it.
+    restart: unless-stopped
+    ports:
+      # host:container — the server listens on 8080 in the container; this maps
+      # it to 8080 on the host. Change the left number to expose a different
+      # host port.
+      - "8080:8080"
+    environment:
+      # These override the Dockerfile defaults if you need to.
+      PORT: "8080"
+      DB_PATH: "/data/gomoku.db"
+    volumes:
+      # Mount the named volume `gomoku-data` at /data so the SQLite file lives
+      # outside the container's writable layer and survives `docker compose
+      # down` / image rebuilds. Only `docker volume rm gomoku-data` erases it.
+      - gomoku-data:/data
+
+# Named volumes are managed by Docker and persist independently of containers.
+volumes:
+  gomoku-data:
