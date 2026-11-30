@@ -1,45 +1,48 @@
-// Package server wraps the pure game engine in an HTTP interface. For the local
-// hotseat phase it holds a single in-memory game that two humans share at the
-// same browser, taking turns. Later phases will generalize this to many games
-// keyed by room code.
+// Package server wraps the game engine and room registry in an HTTP interface.
+// It serves two things: a plain HTTP/JSON API for the lobby (list/create rooms)
+// and a WebSocket endpoint for playing inside a room (so moves push live to
+// both players). The pure engine (internal/game) and room logic (internal/room)
+// hold the rules; this package is only the transport.
 package server
 
 import (
 	"log/slog"
 	"net/http"
-	"sync"
 
-	"github.com/Aidik0/gomoku/internal/game"
+	"github.com/Aidik0/gomoku/internal/room"
+	"github.com/gorilla/websocket"
 )
 
-// Server holds the shared state and dependencies for the HTTP handlers. The
-// mutex guards the game: even in local play, the browser can fire overlapping
-// requests, and the Go HTTP server runs each request in its own goroutine, so
-// two requests could touch the game at once. The mutex makes those accesses
-// safe. This is the same pattern we will reuse per-game when there are many.
+// Server holds the shared dependencies for all handlers: the logger and the
+// room registry. There is no single game anymore — games live in rooms.
 type Server struct {
-	log *slog.Logger
-
-	mu   sync.Mutex
-	game *game.Game
+	log      *slog.Logger
+	registry *room.Registry
+	upgrader websocket.Upgrader
 }
 
-// New creates a Server with a fresh game ready to play.
+// New creates a Server with an empty room registry.
 func New(log *slog.Logger) *Server {
 	return &Server{
-		log:  log,
-		game: game.New(),
+		log:      log,
+		registry: room.NewRegistry(),
+		upgrader: websocket.Upgrader{
+			// Same-origin only in this setup (the page and the WebSocket are
+			// served from the same host), so the default origin check is fine.
+			// We accept the default, which permits same-origin requests.
+			ReadBufferSize:  1024,
+			WriteBufferSize: 1024,
+		},
 	}
 }
 
-// Routes builds the HTTP handler for the whole server. Returning an
-// http.Handler (rather than registering on the global mux) keeps the server
-// self-contained and easy to test. staticFS serves the web assets.
+// Routes builds the HTTP handler. staticFS serves the web assets (lobby + game
+// pages). The lobby API is plain HTTP/JSON; /ws is the WebSocket upgrade.
 func (s *Server) Routes(staticFS http.Handler) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("/", staticFS)
-	mux.HandleFunc("GET /api/state", s.handleState)
-	mux.HandleFunc("POST /api/move", s.handleMove)
-	mux.HandleFunc("POST /api/reset", s.handleReset)
+	mux.HandleFunc("GET /api/rooms", s.handleListRooms)
+	mux.HandleFunc("POST /api/rooms", s.handleCreateRoom)
+	mux.HandleFunc("GET /ws", s.handleWS)
 	return mux
 }

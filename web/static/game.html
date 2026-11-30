@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gomoku — Game</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <h1>Gomoku</h1>
+
+  <p class="status">
+    Room <span id="code" class="mono"></span> ·
+    you are <span id="seat">…</span>
+  </p>
+  <p id="status" class="status">Connecting…</p>
+
+  <div id="board" class="board"></div>
+
+  <div class="controls">
+    <button id="reset">Rematch</button>
+    <a href="/">← Back to lobby</a>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>

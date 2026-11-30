@@ -3,22 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Gomoku</title>
+  <title>Gomoku — Lobby</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <h1>Gomoku</h1>
 
-  <!-- Status line: whose turn, or who won. Updated by app.js from the server. -->
-  <p id="status" class="status">Loading…</p>
-
-  <!-- The board is drawn into this element by app.js as a grid of cells. -->
-  <div id="board" class="board"></div>
-
   <div class="controls">
-    <button id="reset">New game</button>
+    <button id="create">Create a room</button>
+    <span class="join">
+      or join by code:
+      <input id="code" maxlength="4" placeholder="ABCD" autocomplete="off">
+      <button id="join">Join</button>
+    </span>
   </div>
 
-  <script src="app.js"></script>
+  <h2>Open rooms</h2>
+  <!-- The lobby list is refilled by lobby.js every few seconds. -->
+  <table class="rooms">
+    <thead>
+      <tr><th>Code</th><th>Players</th><th>Status</th><th></th></tr>
+    </thead>
+    <tbody id="rooms"></tbody>
+  </table>
+  <p id="empty" class="muted">No rooms yet. Create one to start.</p>
+
+  <script src="lobby.js"></script>
 </body>
 </html>
