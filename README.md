@@ -58,6 +58,18 @@ docker compose logs -f         # watch logs
 docker compose down            # stop (data volume is kept)
 ```
 
+If the build host cannot reach `proxy.golang.org` (e.g. some networks), build
+with a Go module mirror:
+
+```bash
+docker compose build --build-arg GOPROXY=https://goproxy.cn,direct
+docker compose up -d
+```
+
+Note: the Docker build runs `go test ./...` as a gate but not `go test -race`
+(the race detector needs a C compiler and 2+ GB RAM, which a small deploy VM may
+lack). Run `go test -race ./...` on a development machine instead.
+
 The SQLite file lives in the `gomoku-data` named volume, so games persist
 across container restarts and rebuilds.
 

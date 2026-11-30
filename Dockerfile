@@ -6,25 +6,29 @@
 # image, so none of this bloat ships.
 FROM golang:1.27-alpine AS build
 
-# gcc and musl-dev are here only so the race detector can run in the test gate
-# below; the app itself uses the pure-Go SQLite driver and needs no C compiler.
-RUN apk add --no-cache gcc musl-dev
-
 WORKDIR /src
 
 # Copy go.mod/go.sum first and download deps as a separate layer. Docker caches
 # this layer, so dependencies are only re-downloaded when these files change —
 # not on every source edit.
 COPY go.mod go.sum ./
+
+# GOPROXY is an optional build arg so you can point module downloads at a mirror
+# when the default proxy is unreachable (e.g. build with
+#   --build-arg GOPROXY=https://goproxy.cn,direct
+# on a network that cannot reach proxy.golang.org). Empty = Go's normal default.
+ARG GOPROXY=
+ENV GOPROXY=${GOPROXY}
 RUN go mod download
 
 # Now copy the rest of the source.
 COPY . .
 
-# Build gate: run the full test suite, including the race detector, before
-# producing a binary. A failing or racy test fails the image build. The Linux
-# build image has gcc, so -race works here even though it cannot on Windows.
-RUN CGO_ENABLED=1 go test -race ./...
+# Build gate: run the full test suite before producing a binary. A failing test
+# fails the image build. We run plain `go test` (no -race): the race detector
+# needs cgo and 2+GB of RAM, which exhausts a small deploy VM. Run `go test
+# -race ./...` separately on a development machine that has a C compiler.
+RUN CGO_ENABLED=0 go test ./...
 
 # Compile a static binary. CGO_ENABLED=0 forces pure-Go (no libc dependency),
 # so the binary runs on a bare image. -ldflags "-s -w" strips debug info to
